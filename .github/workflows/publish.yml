@@ -1,0 +1,30 @@
+# Publishes to Open VSX with trusted publishing: the job's GitHub OIDC token is
+# exchanged for a short-lived publish token, so no access token is stored here.
+# Registered on open-vsx.org under Settings > Trusted Publishers with this
+# file's name, publish.yml; renaming the file breaks the registration.
+#
+# Runs when a version tag such as v0.3.0 is pushed, or by hand from the Actions
+# tab. A version already on Open VSX is skipped rather than failing the run.
+name: Publish to Open VSX
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # vscode:prepublish builds the extension before packaging.
+      - run: npx --yes ovsx@1.4.0 publish --trusted-publishing --skip-duplicate

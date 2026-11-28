@@ -7,6 +7,7 @@ import {
   runCustomUiStyleReload,
   unregisterImport,
 } from './customUiStyle'
+import { patchMolten, unpatchMolten } from './molten'
 import { writeRuntimeFile } from './runtime'
 
 const APPLY_COMMAND = 'smartRtl.apply'
@@ -37,34 +38,63 @@ interface SyncOptions {
   alwaysPromptReload: boolean
 }
 
+// The Agents window in Cursor 3.32 and later. Failing here, say on a
+// read-only install, leaves the classic chat working through Custom UI Style.
+const syncMolten = async (
+  context: vscode.ExtensionContext,
+  script: string,
+): Promise<boolean> => {
+  try {
+    return await patchMolten(context, script)
+  } catch (error) {
+    void vscode.window.showWarningMessage(
+      `Smart RTL could not add itself to Cursor's Agents window: ${String(error)}`,
+    )
+    return false
+  }
+}
+
 const sync = async (
   context: vscode.ExtensionContext,
   { alwaysPromptReload }: SyncOptions,
 ): Promise<void> => {
+  const { filePath, contents, didChange } = await writeRuntimeFile(context, readRuntimeConfig())
+  const didPatchMolten = await syncMolten(context, contents)
+
   if (!isCustomUiStyleInstalled()) {
     await warnMissingDependency()
     return
   }
 
-  const { filePath, didChange } = await writeRuntimeFile(context, readRuntimeConfig())
   const didRegister = await registerImport(filePath)
 
   // Registering edits Custom UI Style's own settings, which makes it raise its
-  // own "apply now?" prompt. Adding ours on top would ask twice for one change.
+  // own "apply now?" prompt, and applying restarts Cursor, which also picks up
+  // the Agents window. Adding ours on top would ask twice for one change.
   if (didRegister) return
 
-  if (didChange || alwaysPromptReload) {
+  if (didPatchMolten) {
+    await promptReload('Smart RTL updated itself in Cursor\'s Agents window. Restart Cursor to apply it.')
+  } else if (didChange || alwaysPromptReload) {
     await promptReload('Smart RTL updated its injected script. Reload to apply it.')
   }
 }
 
 const remove = async (): Promise<void> => {
   const didUnregister = await unregisterImport()
+  let didUnpatch = false
+  try {
+    didUnpatch = await unpatchMolten()
+  } catch (error) {
+    void vscode.window.showWarningMessage(
+      `Smart RTL could not remove itself from Cursor's Agents window: ${String(error)}`,
+    )
+  }
 
   // Unregistering also edits Custom UI Style's settings, so it prompts to
   // re-apply and strip the script from Cursor on its own.
-  const message = didUnregister
-    ? 'Smart RTL will be removed from Cursor on the next apply.'
+  const message = didUnregister || didUnpatch
+    ? 'Smart RTL will be gone from Cursor after the next restart.'
     : 'Smart RTL is not currently injected.'
 
   void vscode.window.showInformationMessage(message)
@@ -87,6 +117,7 @@ export const activate = async (context: vscode.ExtensionContext): Promise<void> 
 }
 
 export const deactivate = (): void => {
-  // The injected script lives inside Cursor's patched workbench, so tearing it
-  // down is an explicit user action through the remove command.
+  // The injected script lives inside Cursor's patched files, so tearing it
+  // down is an explicit user action through the remove command, or the
+  // uninstall hook.
 }

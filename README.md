@@ -24,14 +24,14 @@ Set `smartRtl.mode` to `message` to judge the whole reply instead: a mostly Arab
 
 [Custom UI Style](https://open-vsx.org/extension/subframe7536/custom-ui-style) does the actual injection into Cursor's workbench. It is installed automatically as a dependency from the marketplace. If you sideload the `.vsix`, install it first.
 
-Custom UI Style patches Cursor's workbench files to load the script. If you'd rather nothing in Cursor's install folder is touched, use the [launcher](#without-custom-ui-style) instead.
+Custom UI Style patches Cursor's workbench files to load the script. Cursor 3.32's Agents window loads a different page, which Custom UI Style doesn't touch, so Smart RTL patches that one itself: it copies the script next to `molten/dist/renderer/index.html` in Cursor's install folder and adds one marked `<script>` tag. A Cursor update drops the tag; Smart RTL adds it back when it next starts (it runs in the editor window, so open one after an update) and asks you to restart. If you'd rather nothing in Cursor's install folder is touched, use the [launcher](#without-custom-ui-style) instead.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | **Smart RTL: Apply Settings and Reload** | Regenerates the injected script from your settings and reloads |
-| **Smart RTL: Remove Injected Script** | Unregisters the script; Custom UI Style strips it on its next apply |
+| **Smart RTL: Remove Injected Script** | Unregisters the script, which Custom UI Style strips on its next apply, and takes it out of the Agents window |
 
 ## Settings
 

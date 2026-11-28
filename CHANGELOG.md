@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Works in Cursor 3.32's Agents window. That window is drawn by a separate renderer, "molten", whose page Custom UI Style does not patch, so nothing reached it. Smart RTL now copies its script next to molten's `index.html` and adds one marked `<script>` tag to it. A Cursor update replaces the page; Smart RTL puts the tag back the next time it starts and asks for a restart
+- The Agents window's replies, your own message bubbles and its ask-question cards are recognised
+- **Smart RTL: Remove Injected Script** and uninstalling both take the tag and the script back out of the Agents window
+
 ## 0.2.2
 
 - Cursor's ask-question card now turns right-to-left for Arabic questions. It is not markdown, so nothing reached it before. Each question is judged by its own label, so an Arabic question with English options such as "React" and "Vue" still lays out from the right, and each option reads in its own direction. Cursor's left-side margins on the card are mirrored, and the English "Other..." placeholder no longer prints as "...Other"

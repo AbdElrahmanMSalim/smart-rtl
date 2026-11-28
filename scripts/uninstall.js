@@ -194,8 +194,36 @@ const removeStaleImport = (settingsPath) => {
   fs.writeFileSync(settingsPath, next, 'utf-8')
 }
 
+// Mirrors src/moltenHtml.ts and src/molten.ts, which are not around anymore
+// by the time this runs.
+const MOLTEN_PATH_RECORD = 'molten-renderer-dir.txt'
+const MOLTEN_PATCH_PATTERN = /[ \t]*<!-- Smart RTL Start -->[\s\S]*?<!-- Smart RTL End -->\n?/g
+
+// Takes Smart RTL back out of Cursor's Agents window, at the path the
+// extension recorded when it patched it.
+const unpatchMolten = (storageDir) => {
+  let directory
+  try {
+    directory = fs.readFileSync(path.join(storageDir, MOLTEN_PATH_RECORD), 'utf-8').trim()
+  } catch {
+    return
+  }
+  if (!directory) return
+
+  const indexPath = path.join(directory, 'index.html')
+  try {
+    const html = fs.readFileSync(indexPath, 'utf-8')
+    const next = html.replace(MOLTEN_PATCH_PATTERN, '')
+    if (next !== html) fs.writeFileSync(indexPath, next, 'utf-8')
+  } catch {
+    // Cursor was updated or moved since, which already dropped the patch.
+  }
+  fs.rmSync(path.join(directory, GENERATED_FILE_NAME), { force: true })
+}
+
 const removeGeneratedStorage = (userDir, extensionId) => {
   const storageDir = path.join(userDir, 'globalStorage', extensionId.toLowerCase())
+  unpatchMolten(storageDir)
   fs.rmSync(storageDir, { recursive: true, force: true })
 }
 

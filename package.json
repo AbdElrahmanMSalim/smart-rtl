@@ -2,7 +2,7 @@
 	"name": "smart-rtl",
 	"displayName": "Smart RTL Chat",
 	"description": "Right-aligns Arabic, Persian and Hebrew in Cursor's chat while English stays left, decided paragraph by paragraph from the text itself, with code always kept left-to-right.",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"publisher": "AbdelrahmanMSalim",
 	"license": "MIT",
 	"icon": "media/icon.png",
@@ -78,7 +78,7 @@
 				},
 				"smartRtl.messageSelector": {
 					"type": "string",
-					"default": ".anysphere-markdown-container-root, .markdown-root, .ui-agent-transcript-human-bubble, .composer-human-message, .aislash-editor-input-readonly, .aislash-editor-input, .ProseMirror, .interactive-item-container .rendered-markdown, .chat-markdown-part, .font-claude-response .standard-markdown, .font-claude-response .progressive-markdown, [data-testid=\"user-message\"]",
+					"default": ".anysphere-markdown-container-root, .markdown-root, .ui-agent-transcript-human-bubble, .composer-human-message, .ui-markdown, [data-agent-transcript-human-bubble], .aislash-editor-input-readonly, .aislash-editor-input, .ProseMirror, .interactive-item-container .rendered-markdown, .chat-markdown-part, .font-claude-response .standard-markdown, .font-claude-response .progressive-markdown, [data-testid=\"user-message\"]",
 					"scope": "application",
 					"markdownDescription": "CSS selector for one chat message: Cursor's replies, your own messages and the prompt input. When matches nest, the outermost is judged as the message. Only change this if a Cursor update renames one of these elements."
 				}

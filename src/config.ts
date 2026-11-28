@@ -23,6 +23,8 @@ const DEFAULTS = {
     '.markdown-root',
     '.ui-agent-transcript-human-bubble',
     '.composer-human-message',
+    '.ui-markdown',
+    '[data-agent-transcript-human-bubble]',
     '.aislash-editor-input-readonly',
     '.aislash-editor-input',
     '.ProseMirror',

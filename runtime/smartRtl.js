@@ -39,6 +39,9 @@
       '.markdown-root',
       '.ui-agent-transcript-human-bubble',
       '.composer-human-message',
+      // Cursor 3.32's Agents window
+      '.ui-markdown',
+      '[data-agent-transcript-human-bubble]',
       '.aislash-editor-input-readonly',
       '.aislash-editor-input',
       '.ProseMirror',
@@ -70,9 +73,14 @@
   // row of letter button and label. A question is judged as one unit by its
   // label, the way a reader would, so an Arabic question with English options
   // like "React" and "Vue" still lays out right-to-left.
-  const QUESTION_SELECTOR = '.composer-questionnaire-toolbar-question'
+  const CLASSIC_QUESTION_SELECTOR = '.composer-questionnaire-toolbar-question'
   const QUESTION_LABEL_SELECTOR = '.composer-questionnaire-toolbar-question-label'
-  const OPTION_LABEL_SELECTOR = '.composer-questionnaire-toolbar-option-label'
+  // The Agents window's card has no class names to go by, only ARIA: the
+  // question names its label through aria-labelledby, and each option is a
+  // radio, checkbox or listbox option.
+  const QUESTION_SELECTOR = `${CLASSIC_QUESTION_SELECTOR}, [data-question-id]`
+  const OPTION_LABEL_SELECTOR =
+    '.composer-questionnaire-toolbar-option-label, [data-question-id] :is([role="radio"], [role="checkbox"], [role="option"])'
 
   const EDITABLE_SELECTOR = '[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'
 
@@ -131,14 +139,14 @@
     textarea[${ATTR}="rtl"] { direction: rtl !important; text-align: right !important; }
 
     /* Cursor spaces the question card with left-side margins, mirrored here. */
-    ${QUESTION_SELECTOR}[${ATTR}="msg"] { margin-left: 0 !important; margin-right: 4px !important; }
-    ${QUESTION_SELECTOR}[${ATTR}="msg"] ${QUESTION_LABEL_SELECTOR} { margin-left: 0 !important; margin-right: 6px !important; }
-    ${QUESTION_SELECTOR}[${ATTR}="msg"] .composer-questionnaire-toolbar-options { margin-left: 0 !important; margin-right: -4px !important; }
-    ${QUESTION_SELECTOR}[${ATTR}="msg"] .composer-questionnaire-toolbar-question-number { text-align: right !important; }
+    ${CLASSIC_QUESTION_SELECTOR}[${ATTR}="msg"] { margin-left: 0 !important; margin-right: 4px !important; }
+    ${CLASSIC_QUESTION_SELECTOR}[${ATTR}="msg"] ${QUESTION_LABEL_SELECTOR} { margin-left: 0 !important; margin-right: 6px !important; }
+    ${CLASSIC_QUESTION_SELECTOR}[${ATTR}="msg"] .composer-questionnaire-toolbar-options { margin-left: 0 !important; margin-right: -4px !important; }
+    ${CLASSIC_QUESTION_SELECTOR}[${ATTR}="msg"] .composer-questionnaire-toolbar-question-number { text-align: right !important; }
     /* The "Other..." box reads in whatever direction is typed into it, starting from the right. */
-    ${QUESTION_SELECTOR}[${ATTR}="msg"] textarea { unicode-bidi: plaintext !important; text-align: right !important; }
+    :is(${QUESTION_SELECTOR})[${ATTR}="msg"] textarea { unicode-bidi: plaintext !important; text-align: right !important; }
     /* Cursor's placeholder is English; RTL would print it as "...Other". */
-    ${QUESTION_SELECTOR}[${ATTR}="msg"] textarea:placeholder-shown { direction: ltr !important; }
+    :is(${QUESTION_SELECTOR})[${ATTR}="msg"] textarea:placeholder-shown { direction: ltr !important; }
   `
 
   const proseText = (element) => {
@@ -219,7 +227,10 @@
     }
 
     const markQuestion = (question) => {
-      const label = question.querySelector(QUESTION_LABEL_SELECTOR)
+      const labelId = question.getAttribute('aria-labelledby')
+      const label =
+        question.querySelector(QUESTION_LABEL_SELECTOR) ||
+        (labelId && question.ownerDocument.getElementById(labelId))
       const labelShare = label ? rtlShare(label) : null
       const share = labelShare === null ? rtlShare(question) : labelShare
       if (share === null || share < config.threshold) {

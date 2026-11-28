@@ -385,6 +385,59 @@ test('unregistering removes only our entries', () => {
   assert.deepEqual(withoutOwnImport([OWN, ZOOM, { url: 'x' }]), [ZOOM, { url: 'x' }])
 })
 
+// Cursor 3.32's Agents window ("molten")
+
+const moltenQuestion = (id, label, options) => `
+  <div id="${id}" aria-labelledby="${id}-label" data-question-id="${id}" role="radiogroup">
+    <div id="${id}-label"><span>1</span><span>${label}</span></div>
+    <div>${options.map((option, index) => `<div id="${id}-${index}" role="radio" aria-checked="false"><span>${'ABCD'[index]}</span><span>${option}</span></div>`).join('')}</div>
+  </div>`
+
+test('an Agents window question turns RTL by its labelled-by label', () => {
+  const { dir } = createEnv(`
+    ${moltenQuestion('ar', 'تحب نستخدم أنهي framework للواجهة؟', ['React', 'Vue', 'مش فارقة معايا'])}
+    ${moltenQuestion('en', 'Pick one of these', ['واحد', 'اتنين', 'تلاتة'])}`)
+  assert.equal(dir('#ar'), 'msg')
+  assert.equal(dir('#ar-0'), 'ltr')
+  assert.equal(dir('#ar-2'), 'rtl')
+  assert.equal(dir('#en'), null)
+})
+
+test('an Agents window reply is one message, not one per paragraph class', () => {
+  const { dir } = createEnv(`
+    <div id="m" class="ui-markdown markdown-root">
+      <p id="p1" class="ui-markdown__paragraph">الرد ده عربي بالكامل تقريبا</p>
+      <p id="p2" class="ui-markdown__paragraph">And this one is English.</p>
+    </div>`)
+  assert.equal(dir('#m'), 'para')
+  assert.equal(dir('#p1'), 'rtl')
+  assert.notEqual(dir('#p2'), 'rtl')
+})
+
+test('an Agents window user bubble is judged as a message', () => {
+  const { dir } = createEnv(`<div id="b" data-agent-transcript-human-bubble="">عايز أعدل الصفحة دي</div>`)
+  assert.equal(dir('#b'), 'msg')
+})
+
+const { withPatch, withoutPatch, isPatched } = require('../out/moltenHtml')
+const MOLTEN_PAGE = '<!doctype html>\n<html>\n  <head>\n    <title>Cursor</title>\n  </head>\n  <body></body>\n</html>\n'
+
+test('patching the Agents window page loads the script once, before </head>', () => {
+  const patched = withPatch(MOLTEN_PAGE)
+  assert.ok(isPatched(patched))
+  assert.match(patched, /<script type="module" src="\.\/smart-rtl\.js"><\/script>[\s\S]*<\/head>/)
+  assert.equal(withPatch(patched), patched)
+})
+
+test('unpatching restores the page exactly', () => {
+  assert.equal(withoutPatch(withPatch(MOLTEN_PAGE)), MOLTEN_PAGE)
+  assert.equal(withoutPatch(MOLTEN_PAGE), MOLTEN_PAGE)
+})
+
+test('a page with no </head> is left alone', () => {
+  assert.equal(withPatch('<div></div>'), '<div></div>')
+})
+
 const run = async () => {
   let failed = 0
   for (const { name, fn } of tests) {

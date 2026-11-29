@@ -78,17 +78,24 @@
   // The Agents window's card has no class names to go by, only ARIA: the
   // question names its label through aria-labelledby, and each option is a
   // radio, checkbox or listbox option.
-  const QUESTION_SELECTOR = `${CLASSIC_QUESTION_SELECTOR}, [data-question-id]`
+  // The Agents window's tray asks one question per step: `.ui-tray-step`, its
+  // text in `.ui-tray-step__title`, each answer in `.ui-tray-option__label`.
+  const QUESTION_SELECTOR = `${CLASSIC_QUESTION_SELECTOR}, [data-question-id], .ui-tray-step`
   const OPTION_LABEL_SELECTOR =
-    '.composer-questionnaire-toolbar-option-label, [data-question-id] :is([role="radio"], [role="checkbox"], [role="option"])'
+    '.composer-questionnaire-toolbar-option-label, .ui-tray-option__label, [data-question-id] :is([role="radio"], [role="checkbox"], [role="option"])'
 
   const EDITABLE_SELECTOR = '[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'
 
   const STYLE_ELEMENT_ID = 'smart-rtl-style'
   const ATTR = 'data-srtl'
 
-  const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/gu
-  const ANY_LETTER = /\p{L}/gu
+  // A word is letters and digits, joined across `.`, `-` and `'` so that
+  // `origins.js` or `don't` stay one word. Counting words rather than letters
+  // keeps a long identifier like `verifyWebhookSignature` from outweighing the
+  // Arabic sentence around it.
+  const WORD = /[\p{L}\p{M}\p{N}_]+(?:[.'\-][\p{L}\p{M}\p{N}_]+)*/gu
+  const HAS_LETTER = /\p{L}/u
+  const HAS_RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u
 
   const readConfig = () => {
     const raw = window.__smartRtlConfig || {}
@@ -144,9 +151,9 @@
     ${CLASSIC_QUESTION_SELECTOR}[${ATTR}="msg"] .composer-questionnaire-toolbar-options { margin-left: 0 !important; margin-right: -4px !important; }
     ${CLASSIC_QUESTION_SELECTOR}[${ATTR}="msg"] .composer-questionnaire-toolbar-question-number { text-align: right !important; }
     /* The "Other..." box reads in whatever direction is typed into it, starting from the right. */
-    :is(${QUESTION_SELECTOR})[${ATTR}="msg"] textarea { unicode-bidi: plaintext !important; text-align: right !important; }
+    :is(${QUESTION_SELECTOR})[${ATTR}="msg"] :is(textarea, input) { unicode-bidi: plaintext !important; text-align: right !important; }
     /* Cursor's placeholder is English; RTL would print it as "...Other". */
-    :is(${QUESTION_SELECTOR})[${ATTR}="msg"] textarea:placeholder-shown { direction: ltr !important; }
+    :is(${QUESTION_SELECTOR})[${ATTR}="msg"] :is(textarea, input):placeholder-shown { direction: ltr !important; }
   `
 
   const proseText = (element) => {
@@ -165,10 +172,9 @@
   // Null when there are no letters at all (emoji, numbers, a code-only reply),
   // which leaves the element to inherit instead of guessing.
   const rtlShare = (element) => {
-    const text = proseText(element)
-    const letters = (text.match(ANY_LETTER) || []).length
-    if (!letters) return null
-    return (text.match(RTL_LETTER) || []).length / letters
+    const words = (proseText(element).match(WORD) || []).filter((word) => HAS_LETTER.test(word))
+    if (!words.length) return null
+    return words.filter((word) => HAS_RTL_LETTER.test(word)).length / words.length
   }
 
   const install = () => {
@@ -229,7 +235,7 @@
     const markQuestion = (question) => {
       const labelId = question.getAttribute('aria-labelledby')
       const label =
-        question.querySelector(QUESTION_LABEL_SELECTOR) ||
+        question.querySelector(`${QUESTION_LABEL_SELECTOR}, .ui-tray-step__title`) ||
         (labelId && question.ownerDocument.getElementById(labelId))
       const labelShare = label ? rtlShare(label) : null
       const share = labelShare === null ? rtlShare(question) : labelShare

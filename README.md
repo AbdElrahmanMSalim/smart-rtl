@@ -7,14 +7,14 @@ Makes Cursor's chat right-to-left only where it should be, paragraph by paragrap
 - **Lists and tables** go with most of their items, so all the bullets stay on one side. Each item still reads in its own direction.
 - **English reply**: left exactly as Cursor draws it. Nothing is touched.
 - **Code**, inline or in a block, is always left-to-right.
-- **Questions** Cursor asks you (the ask-question card) turn RTL when the question is Arabic, with the letters on the right and each option reading in its own direction.
+- **Questions** Cursor asks you (the ask-question card) turn RTL when the question is Arabic, in both the IDE chat and the Agents window, with the letters on the right and each option reading in its own direction.
 - **The prompt input** follows what you type.
 
 Replies are re-judged while they stream, so a paragraph that opens with "OK" and continues in Arabic flips as soon as the Arabic arrives.
 
 ## How it decides
 
-The runtime counts the letters in each paragraph, leaving out anything inside code, and turns the paragraph RTL once Arabic-script (or Hebrew) letters make up at least `smartRtl.threshold` of them, which is 30% by default.
+The runtime counts the words in each paragraph, leaving out anything inside code, and turns the paragraph RTL once words in Arabic script (or Hebrew) make up at least `smartRtl.threshold` of them, which is 30% by default.
 
 That differs from `dir="auto"`, which most chat apps use and which goes by the first letter only. `React هو مكتبة لبناء الواجهات` opens with an English word, so `dir="auto"` lays it out left-to-right. Counting letters gets it right.
 
@@ -38,7 +38,7 @@ Custom UI Style patches Cursor's workbench files to load the script. Cursor 3.32
 | Setting | Default | |
 |---|---|---|
 | `smartRtl.mode` | `paragraph` | `paragraph` judges each paragraph on its own; `message` judges the whole reply |
-| `smartRtl.threshold` | `0.3` | Share of letters that must be RTL for a paragraph (or reply) to flip |
+| `smartRtl.threshold` | `0.3` | Share of words that must be RTL for a paragraph (or reply) to flip |
 | `smartRtl.messageSelector` | Cursor, VS Code and Claude chat elements | What counts as one message. Only change it if a Cursor update renames something |
 
 Changing any of them regenerates the script and asks to reload.

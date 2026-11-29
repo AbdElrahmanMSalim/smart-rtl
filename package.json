@@ -2,7 +2,7 @@
 	"name": "smart-rtl",
 	"displayName": "Smart RTL Chat",
 	"description": "Right-aligns Arabic, Persian and Hebrew in Cursor's chat while English stays left, decided paragraph by paragraph from the text itself, with code always kept left-to-right.",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"publisher": "AbdelrahmanMSalim",
 	"license": "MIT",
 	"icon": "media/icon.png",
@@ -60,7 +60,7 @@
 					"exclusiveMinimum": 0,
 					"maximum": 1,
 					"scope": "application",
-					"markdownDescription": "Share of the letters, code left out, that must be Arabic, Persian or Hebrew for it to turn right-to-left. Applies to each paragraph, or to the whole reply, depending on `#smartRtl.mode#`. `0.3` flips Arabic written with English terms mixed in, and leaves English quoting a stray Arabic word alone."
+					"markdownDescription": "Share of the words, code left out, that must be Arabic, Persian or Hebrew for it to turn right-to-left. Applies to each paragraph, or to the whole reply, depending on `#smartRtl.mode#`. `0.3` flips Arabic written with English terms mixed in, and leaves English quoting a stray Arabic word alone."
 				},
 				"smartRtl.mode": {
 					"type": "string",

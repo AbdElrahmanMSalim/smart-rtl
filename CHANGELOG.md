@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Questions in the Agents window's step-by-step tray ("Questions", "1 of 3") now turn right-to-left when the question is Arabic, with each answer reading in its own direction
+- Direction is now decided by counting words, not letters. A long identifier such as `verifyWebhookSignature` used to outweigh the short Arabic words around it, leaving an Arabic sentence left-to-right; it now counts as one word. `smartRtl.threshold` keeps its default of `0.3`
+
 ## 0.3.0
 
 - Works in Cursor 3.32's Agents window. That window is drawn by a separate renderer, "molten", whose page Custom UI Style does not patch, so nothing reached it. Smart RTL now copies its script next to molten's `index.html` and adds one marked `<script>` tag to it. A Cursor update replaces the page; Smart RTL puts the tag back the next time it starts and asks for a restart

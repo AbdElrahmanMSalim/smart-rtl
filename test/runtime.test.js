@@ -438,6 +438,41 @@ test('a page with no </head> is left alone', () => {
   assert.equal(withPatch('<div></div>'), '<div></div>')
 })
 
+const trayStep = (id, title, options) => `
+  <div id="${id}" class="ui-tray-step" role="group" aria-labelledby="${id}-title">
+    <div class="ui-tray-step__header"><div id="${id}-title" class="ui-tray-step__title">${title}</div></div>
+    <div class="ui-tray-step__options">
+      ${options.map((option, index) => `<div class="ui-tray-option"><span class="ui-tray-option__badge">${'ABCD'[index]}</span><span id="${id}-${index}" class="ui-tray-option__label">${option}</span></div>`).join('')}
+      <div class="ui-tray-option"><span class="ui-tray-option__badge">D</span><span id="${id}-other" class="ui-tray-option__label" data-placeholder="true">Other...</span></div>
+    </div>
+  </div>`
+
+test('an Agents window tray question turns RTL, judged by its title', () => {
+  const { dir } = createEnv(`
+    ${trayStep('ar', 'أفتح أنهي PRs على development؟', [
+      'origins.js: الـ origin يتحدد حسب الـ project',
+      'تصليح verifyWebhookSignature، وإضافة signature check لـ emailNotificationsWebhook',
+      'Typesense: الـ host يتحدد حسب الـ project، وcluster منفصل لـ production',
+    ])}
+    ${trayStep('en', 'Which branch should I open PRs against?', ['development', 'main'])}`)
+  assert.equal(dir('#ar'), 'msg')
+  assert.equal(dir('#ar-0'), 'rtl')
+  assert.equal(dir('#ar-1'), 'rtl')
+  assert.equal(dir('#ar-2'), 'rtl')
+  assert.equal(dir('#ar-other'), 'ltr')
+  assert.equal(dir('#en'), null)
+})
+
+test('words are counted, so long identifiers do not outvote an Arabic sentence', () => {
+  const { dir } = createEnv(`
+    <div class="markdown-root">
+      <p id="ar">تصليح verifyWebhookSignature، وإضافة signature check لـ emailNotificationsWebhook</p>
+      <p id="en">Rename verifyWebhookSignature in origins.js and keep the الـ prefix as is.</p>
+    </div>`)
+  assert.equal(dir('#ar'), 'rtl')
+  assert.notEqual(dir('#en'), 'rtl')
+})
+
 const run = async () => {
   let failed = 0
   for (const { name, fn } of tests) {

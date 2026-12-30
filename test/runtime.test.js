@@ -114,13 +114,64 @@ test('a plain-text user bubble is judged as one block', () => {
   }
 })
 
-test('an editor only gets its root marked, never its own child nodes', () => {
+test('an editor never gets attributes on its own child nodes', () => {
   for (const options of [{}, MESSAGE_MODE]) {
-    const { dir } = createEnv(`
+    const { window, dir } = createEnv(`
       <div id="m" class="ProseMirror" contenteditable="true"><p id="p">عايز اعمل function بتعمل sort</p><p>للـ array</p></div>`, options)
-    assert.equal(dir('#m'), 'msg')
+    assert.ok(dir('#m'))
     assert.equal(dir('#p'), null)
+    assert.equal(window.document.querySelectorAll('#m [data-srtl], #m [data-srtl-editor]').length, 0)
   }
+})
+
+test('message mode still marks a whole editor', () => {
+  const { dir } = createEnv(`
+    <div id="m" class="ProseMirror" contenteditable="true"><p>عايز اعمل function بتعمل sort</p></div>`, MESSAGE_MODE)
+  assert.equal(dir('#m'), 'msg')
+})
+
+// A Markdown file in the Agents window's preview: an editable ProseMirror.
+const MD_PREVIEW = `
+  <div data-component="markdown-preview"><div id="m" class="ProseMirror" contenteditable="true">
+    <h2>3. الخيار (ب): نشفّر الملفات بأنفسنا قبل الرفع</h2>
+    <p>This English paragraph stays on the left.</p>
+    <p>أيضًا Storj يعمل مع البوابة المستضافة لدى Storj.</p>
+    <ul>
+      <li><p>يفكّ المتصفح التشفير.</p></li>
+      <li><p>Then the server decrypts it.</p></li>
+      <li><p>يفكّ خادمنا التشفير ويبثّ الملف.</p></li>
+    </ul>
+    <pre><code>const key = await kms.decrypt(blob)</code></pre>
+  </div></div>`
+
+test('a Markdown preview editor is judged paragraph by paragraph, through rules', () => {
+  const { window, dir } = createEnv(MD_PREVIEW)
+  const css = window.document.getElementById('smart-rtl-editor-style').textContent
+  const id = window.document.getElementById('m').getAttribute('data-srtl-editor')
+  assert.equal(dir('#m'), 'para')
+  assert.ok(id)
+  const at = (path) => `[data-srtl-editor="${id}"] ${path}`
+  assert.ok(css.includes(`${at('> :nth-child(1)')} { direction: rtl`), 'heading goes right')
+  assert.ok(!css.includes(`${at('> :nth-child(2)')} {`), 'English paragraph is left alone')
+  assert.ok(css.includes(`${at('> :nth-child(3)')} { direction: rtl`), 'Arabic paragraph goes right')
+  assert.ok(css.includes(`${at('> :nth-child(4)')} { direction: rtl`), 'list goes right with most of its items')
+  assert.ok(css.includes(`${at('> :nth-child(4) > :nth-child(2)')} { unicode-bidi: plaintext`), 'English item reads LTR')
+  assert.ok(!css.includes(at('> :nth-child(5)')), 'code is never styled')
+  assert.ok(css.includes(`${at('> :nth-child(4) > :nth-child(1)')} { padding-left: 0 !important; padding-right: var(--rte-list-marker-column, 0px) !important; }`), 'bullet room moves right, whatever size the stylesheet gives it later')
+  assert.ok(css.includes(`${at('> :nth-child(4) > :nth-child(1)')}::before { left: auto !important; right: 0 !important; }`), 'bullet moves right')
+})
+
+test('a read-only ProseMirror is still styled through rules, not attributes', () => {
+  const { window, dir } = createEnv(MD_PREVIEW.replace('contenteditable="true"', 'contenteditable="false"'))
+  assert.equal(dir('#m'), 'para')
+  assert.equal(window.document.querySelectorAll('#m [data-srtl]').length, 0)
+})
+
+test('stop() removes the editor rules and ids', () => {
+  const { window } = createEnv(MD_PREVIEW)
+  window.__smartRtl.stop()
+  assert.equal(window.document.getElementById('smart-rtl-editor-style'), null)
+  assert.equal(window.document.querySelectorAll('[data-srtl-editor], [data-srtl]').length, 0)
 })
 
 // Paragraph mode, the default
@@ -471,6 +522,31 @@ test('words are counted, so long identifiers do not outvote an Arabic sentence',
     </div>`)
   assert.equal(dir('#ar'), 'rtl')
   assert.notEqual(dir('#en'), 'rtl')
+})
+
+test("the Agents window's bullets are taken out of the sentence, on the list's side", () => {
+  const item = (id, text) => `<li id="${id}" data-md-list-item><p id="${id}-p">${text}</p></li>`
+  const { window, $ } = createEnv(`
+    <div class="ui-markdown"><ul id="ul">
+      ${item('mixed', 'CodeRabbit: ما راجعش الاتنين عشان وصل للحد')}
+      ${item('ar', 'لازم يستنى الأول')}
+      ${item('en', 'Deploy this one first')}
+    </ul></div>`)
+  // Every rule matching a bullet or paragraph, with the pseudo-element dropped
+  // so jsdom can match it.
+  const rulesFor = (selector, pseudo) =>
+    [...$('#smart-rtl-style').sheet.cssRules].filter((rule) =>
+      rule.selectorText.split(/,(?![^(]*\))/).some((part) =>
+        part.includes('::before') === pseudo && $(selector).matches(part.replace('::before', '').trim())))
+  for (const id of ['mixed', 'ar', 'en']) {
+    const css = rulesFor(`#${id}-p`, true).map((rule) => rule.cssText).join('\n')
+    assert.match(css, /position: absolute/)
+    assert.match(css, /left: auto/)
+    assert.doesNotMatch(css, /right: auto/)
+  }
+  const english = rulesFor('#en-p', false).map((rule) => rule.cssText).join('\n')
+  assert.match(english, /text-align: right/, 'an English paragraph stays on the Arabic list\'s side')
+  assert.ok(window.__smartRtl)
 })
 
 const run = async () => {

@@ -2,7 +2,7 @@
 	"name": "smart-rtl",
 	"displayName": "Smart RTL Chat",
 	"description": "Right-aligns Arabic, Persian and Hebrew in Cursor's chat while English stays left, decided paragraph by paragraph from the text itself, with code always kept left-to-right.",
-	"version": "0.3.1",
+	"version": "0.3.2",
 	"publisher": "AbdelrahmanMSalim",
 	"license": "MIT",
 	"icon": "media/icon.png",

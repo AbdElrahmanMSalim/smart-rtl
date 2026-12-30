@@ -87,6 +87,8 @@
   const EDITABLE_SELECTOR = '[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'
 
   const STYLE_ELEMENT_ID = 'smart-rtl-style'
+  const EDITOR_STYLE_ELEMENT_ID = 'smart-rtl-editor-style'
+  const EDITOR_ATTR = 'data-srtl-editor'
   const ATTR = 'data-srtl'
 
   // A word is letters and digits, joined across `.`, `-` and `'` so that
@@ -118,6 +120,9 @@
   // for themselves. Blocks carry "rtl" or "ltr" either way.
   const CODE_LTR = ':is(pre, pre *, .composer-message-codeblock, [class*="code-block"], [class*="codeblock"], .monaco-editor, .cm-editor)'
   const ITEM_BLOCK = ':is(p, h1, h2, h3, h4, h5, h6, blockquote)'
+  // The bullet is on the item, or on its first paragraph when it has several.
+  const AGENT_BULLET = (side) =>
+    `ul[${ATTR}="${side}"] > li[data-md-list-item]:not([data-md-task-item]) > p:first-child::before, ul[${ATTR}="${side}"] > li[data-md-list-item]:not([data-md-task-item])::before`
   const CSS = `
     [${ATTR}="msg"] { direction: rtl !important; text-align: right !important; }
     [${ATTR}="msg"] [${ATTR}="rtl"] { direction: rtl !important; text-align: right !important; }
@@ -134,12 +139,29 @@
       list's side for its bullet and alignment, and takes its reading order from
       its own first strong letter.
     */
-    [${ATTR}="para"] :is(ul, ol)[${ATTR}="rtl"] > :is(li[${ATTR}="ltr"], li > ${ITEM_BLOCK}[${ATTR}="ltr"]) {
+    [${ATTR}="para"] :is(ul, ol)[${ATTR}="rtl"] > li[${ATTR}="ltr"],
+    [${ATTR}="para"] :is(ul, ol)[${ATTR}="rtl"] > li > ${ITEM_BLOCK}[${ATTR}="ltr"] {
       direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;
     }
-    [${ATTR}="para"] :is(ul, ol)[${ATTR}="ltr"] > :is(li[${ATTR}="rtl"], li > ${ITEM_BLOCK}[${ATTR}="rtl"]) {
+    [${ATTR}="para"] :is(ul, ol)[${ATTR}="ltr"] > li[${ATTR}="rtl"],
+    [${ATTR}="para"] :is(ul, ol)[${ATTR}="ltr"] > li > ${ITEM_BLOCK}[${ATTR}="rtl"] {
       direction: ltr !important; text-align: left !important; unicode-bidi: plaintext !important;
     }
+
+    /*
+      The Agents window types its bullet into the item's first line, as an
+      invisible character with a border around it. The browser then orders it
+      with the words: before an English word in an Arabic item it lands on the
+      far side of that word. Pinning it to the list's side, at the size and
+      place Cursor gives it, takes it out of the sentence.
+    */
+    ${AGENT_BULLET('rtl')}, ${AGENT_BULLET('ltr')} {
+      position: absolute !important; top: calc(.5lh - round(.333333em, 1px) / 2) !important;
+      box-sizing: border-box !important; width: round(.333333em, 1px) !important; height: round(.333333em, 1px) !important;
+      margin: 0 !important; padding: 0 !important; font-size: inherit !important; line-height: inherit !important;
+    }
+    ${AGENT_BULLET('rtl')} { right: round(.333333em, 1px) !important; left: auto !important; }
+    ${AGENT_BULLET('ltr')} { left: round(.333333em, 1px) !important; right: auto !important; }
 
     :is([${ATTR}="msg"], [${ATTR}="para"]) ${CODE_LTR} { direction: ltr !important; text-align: left !important; }
     :is([${ATTR}="msg"], [${ATTR}="para"]) code { direction: ltr !important; unicode-bidi: isolate !important; }
@@ -187,9 +209,33 @@
       else element.setAttribute(ATTR, share >= config.threshold ? 'rtl' : 'ltr')
     }
 
+    // ProseMirror and Lexical own their child nodes: an attribute written onto
+    // a paragraph makes them re-read and redraw it, dropping the attribute, so
+    // paragraphs inside an editor are never touched. Only the editor's own
+    // element carries an id, which both editors leave alone, and each of its
+    // paragraphs is styled from this sheet through its position under it.
+    const editorRules = new Map()
+    let nextEditorId = 1
+
+    const renderEditorRules = () => {
+      for (const root of editorRules.keys()) if (!root.isConnected) editorRules.delete(root)
+      let sheet = document.getElementById(EDITOR_STYLE_ELEMENT_ID)
+      if (!sheet) {
+        sheet = document.createElement('style')
+        sheet.id = EDITOR_STYLE_ELEMENT_ID
+        ;(document.head || document.documentElement).appendChild(sheet)
+      }
+      sheet.textContent = [...editorRules.values()].join('\n')
+    }
+
+    const clearEditorRules = (root) => {
+      if (editorRules.delete(root)) renderEditorRules()
+    }
+
     const clear = (root) => {
       root.removeAttribute(ATTR)
       root.querySelectorAll(`[${ATTR}]`).forEach((element) => element.removeAttribute(ATTR))
+      clearEditorRules(root)
     }
 
     const proseElements = (root, selector) =>
@@ -232,6 +278,83 @@
       blocks.forEach((element, index) => setDirection(element, shares[index]))
     }
 
+    const pathSelector = (root, element) => {
+      const steps = []
+      for (let node = element; node && node !== root; node = node.parentElement) {
+        steps.unshift(`> :nth-child(${[...node.parentElement.children].indexOf(node) + 1})`)
+      }
+      return `[${EDITOR_ATTR}="${root.getAttribute(EDITOR_ATTR)}"] ${steps.join(' ')}`
+    }
+
+    // Cursor's editor keeps the room for its bullets in these variables. The
+    // swapped padding points at them rather than at a measured size: a preview
+    // can be marked before its stylesheet arrives, and a size measured then is
+    // zero, which leaves the bullet sitting on the first word. The browser's
+    // own list indent is the fallback for editors that define neither.
+    const LIST_PADDING = 'var(--rte-list-padding-left, 40px)'
+    const ITEM_PADDING = 'var(--rte-list-marker-column, 0px)'
+
+    const mirroredPadding = (selector, room) =>
+      `${selector} { padding-left: 0 !important; padding-right: ${room} !important; }`
+
+    // The same decisions as markEachParagraph, written as rules instead of
+    // attributes. A paragraph in a list that disagrees with the list reads in
+    // its own direction but stays on the list's side, as it does in a reply.
+    const markEditorParagraphs = (root, blocks) => {
+      const shares = blocks.map(rtlShare)
+      if (!shares.some((share) => share !== null && share >= config.threshold)) {
+        clear(root)
+        return
+      }
+
+      root.setAttribute(ATTR, 'para')
+      if (!root.hasAttribute(EDITOR_ATTR)) root.setAttribute(EDITOR_ATTR, String(nextEditorId++))
+
+      const isRtl = (share) => share !== null && share >= config.threshold
+      const rules = []
+      const listSides = new Map()
+      proseElements(root, CONTAINER_SELECTOR).forEach((element) => {
+        const items = [...element.querySelectorAll(element.tagName === 'TABLE' ? 'td, th' : ':scope > li')]
+        const votes = items.map(rtlShare).filter((share) => share !== null)
+        if (votes.length === 0) return
+        const side = votes.filter(isRtl).length * 2 >= votes.length ? 'rtl' : 'ltr'
+        listSides.set(element, side)
+        if (side === 'rtl') {
+          const list = pathSelector(root, element)
+          rules.push(`${list} { direction: rtl !important; text-align: right !important; }`)
+          if (element.tagName !== 'TABLE') {
+            // Cursor's editor draws its own bullet, `li::before` pinned with
+            // `left: 0`, and keeps room for it with `padding-left`. Neither
+            // flips with direction, so both are mirrored here: the bullet
+            // moves to the right edge and the room it needs moves with it.
+            rules.push(mirroredPadding(list, LIST_PADDING))
+            ;[...element.children].forEach((item) => {
+              // A checklist item lays its checkbox out in a row, which flips by itself.
+              if (item.tagName !== 'LI' || item.getAttribute('data-type') === 'taskItem') return
+              const itemSelector = pathSelector(root, item)
+              rules.push(mirroredPadding(itemSelector, ITEM_PADDING))
+              rules.push(`${itemSelector}::before { left: auto !important; right: 0 !important; }`)
+            })
+          }
+        }
+      })
+
+      blocks.forEach((element, index) => {
+        if (shares[index] === null) return
+        const own = isRtl(shares[index]) ? 'rtl' : 'ltr'
+        const container = element.parentElement && element.parentElement.closest(CONTAINER_SELECTOR)
+        const side = container && root.contains(container) ? listSides.get(container) : undefined
+        if (side === undefined) {
+          if (own === 'rtl') rules.push(`${pathSelector(root, element)} { direction: rtl !important; text-align: right !important; }`)
+        } else if (own !== side) {
+          rules.push(`${pathSelector(root, element)} { unicode-bidi: plaintext !important; text-align: ${side === 'rtl' ? 'right' : 'left'} !important; }`)
+        }
+      })
+
+      editorRules.set(root, rules.join('\n'))
+      renderEditorRules()
+    }
+
     const markQuestion = (question) => {
       const labelId = question.getAttribute('aria-labelledby')
       const label =
@@ -259,13 +382,16 @@
         return
       }
 
-      // ProseMirror and Lexical own their child nodes and may redraw any they
-      // see changed, so an editor is judged and marked as a whole.
-      const isEditor = root.matches(EDITABLE_SELECTOR)
-      const blocks = isEditor ? [] : proseElements(root, BLOCK_SELECTOR)
+      // ProseMirror watches its content even when read-only, so its previews
+      // count as editors too.
+      const isEditor = root.matches(`${EDITABLE_SELECTOR}, .ProseMirror, [data-lexical-editor]`)
+      const blocks = proseElements(root, BLOCK_SELECTOR)
 
       // Plain text with no paragraphs, like a short user bubble, is one block.
-      if (config.mode === 'message' || blocks.length === 0) markWholeMessage(root, share, isEditor)
+      if (config.mode === 'message' || blocks.length === 0) {
+        if (isEditor) clearEditorRules(root)
+        markWholeMessage(root, share, isEditor)
+      } else if (isEditor) markEditorParagraphs(root, blocks)
       else markEachParagraph(root, blocks)
     }
 
@@ -354,9 +480,12 @@
     const stop = () => {
       observer.disconnect()
       document.removeEventListener('input', onInput, true)
-      const ownStyle = document.getElementById(STYLE_ELEMENT_ID)
-      if (ownStyle) ownStyle.remove()
+      ;[STYLE_ELEMENT_ID, EDITOR_STYLE_ELEMENT_ID].forEach((id) => {
+        const ownStyle = document.getElementById(id)
+        if (ownStyle) ownStyle.remove()
+      })
       document.querySelectorAll(`[${ATTR}]`).forEach((element) => element.removeAttribute(ATTR))
+      document.querySelectorAll(`[${EDITOR_ATTR}]`).forEach((element) => element.removeAttribute(EDITOR_ATTR))
       delete window.__smartRtl
     }
 

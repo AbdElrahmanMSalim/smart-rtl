@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- Markdown files opened in the Agents window's preview now go right-to-left paragraph by paragraph, like chat replies. The preview is a ProseMirror editor, which redraws any paragraph whose attributes change, so editors used to be judged and marked only as a whole. Paragraphs, headings and lists inside an editor are now styled from a generated stylesheet that addresses each one by its position, and the editor's own content is never touched. The prompt input benefits the same way
+- Bullets in right-to-left lists inside that editor now sit on the right. Cursor draws them itself, pinned to the left edge, so they used to land on top of the item's first word
+- Bullets in the Agents window's replies no longer land inside the first word when an Arabic item opens with an English one, such as "CodeRabbit: ...". An item written in the other language than its list now keeps its bullet, and all of its paragraphs, on the list's side
+
 ## 0.3.1
 
 - Questions in the Agents window's step-by-step tray ("Questions", "1 of 3") now turn right-to-left when the question is Arabic, with each answer reading in its own direction

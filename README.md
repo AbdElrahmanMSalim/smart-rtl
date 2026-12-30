@@ -2,7 +2,11 @@
 
 [Open VSX](https://open-vsx.org/extension/AbdelrahmanMSalim/smart-rtl) · [GitHub](https://github.com/AbdElrahmanMSalim/smart-rtl) · [Changelog](https://github.com/AbdElrahmanMSalim/smart-rtl/blob/main/CHANGELOG.md) · [Report a problem](https://github.com/AbdElrahmanMSalim/smart-rtl/issues)
 
-Makes Cursor's chat right-to-left only where it should be, paragraph by paragraph:
+Makes Cursor's chat right-to-left only where it should be, paragraph by paragraph.
+
+![The same Arabic reply streaming in twice: Cursor on its own lays out lines that open with an English word left-to-right, while Smart RTL Chat puts them on the right](https://raw.githubusercontent.com/AbdElrahmanMSalim/smart-rtl/main/media/demo.gif)
+
+*A recreation of the Agents window using Cursor's own list styles and direction rule (3.36). The right side runs the extension's real script.*
 
 - **Arabic, Persian or Hebrew paragraph or heading**: right-aligned and RTL, even inside an English reply.
 - **English paragraph**: left-aligned, even inside an Arabic reply.
@@ -44,7 +48,7 @@ Run **Smart RTL: Remove Injected Script** from the Command Palette, accept the r
 
 The runtime counts the words in each paragraph, leaving out anything inside code, and turns the paragraph RTL once words in Arabic script (or Hebrew) make up at least `smartRtl.threshold` of them, which is 30% by default.
 
-That differs from `dir="auto"`, which most chat apps use and which goes by the first letter only. `React هو مكتبة لبناء الواجهات` opens with an English word, so `dir="auto"` lays it out left-to-right. Counting words gets it right.
+That differs from `dir="auto"`, which most chat apps use and which goes by the first letter only. Cursor's Agents window now does the same on its own, and takes a whole list's direction from its first item. `React هو مكتبة لبناء الواجهات` opens with an English word, so `dir="auto"` lays it out left-to-right. Counting words gets it right.
 
 Set `smartRtl.mode` to `message` to judge the whole reply instead: a mostly Arabic reply then aligns right throughout, English lines included.
 
